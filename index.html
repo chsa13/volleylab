@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Расстановки 5–1 в волейболе · VolleyLab</title>
+<meta name="description" content="Изучайте движения каждого игрока в шести расстановках 5–1 на приёме и на своей подаче.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="plans.js"></script>
+<script defer src="view.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><img src="logo.svg" alt="" width="39" height="39">VolleyLab</div>
+<div class="tools">
+<button id="help"><i data-icon="question"></i><span>Как пользоваться</span></button>
+<span class="separator"></span>
+<button id="theme" aria-label="Тёмная тема" title="Тёмная тема"><i data-icon="moon"></i></button>
+</div></div></header>
+<main class="wrap">
+<div class="head">
+<h1>Расстановки <span>5–1</span></h1>
+<div role="group" aria-label="Игровая ситуация" class="modes">
+<button id="receive" aria-pressed="true"><i data-icon="receive"></i>Приём</button>
+<button id="serve" aria-pressed="false"><i data-icon="serve"></i>Подача</button>
+</div>
+</div>
+<div class="desk">
+<section id="viewer" class="card" aria-label="Площадка и анимация">
+<div id="field">
+<svg id="court" viewBox="0 0 900 592" xmlns="http://www.w3.org/2000/svg" aria-label="Вид на площадку со стороны своей команды, сетка вверху"></svg>
+</div>
+<div id="stages" role="group" aria-label="Этапы розыгрыша"></div>
+<div class="controls">
+<button id="play" aria-label="Воспроизвести" title="Воспроизвести (пробел)"><i data-icon="play"></i></button>
+<button id="reset" title="В начало" aria-label="В начало"><i data-icon="reset"></i></button>
+<input type="range" aria-label="Ход анимации" id="progress" min="0" max="6000" value="0" step="1">
+<div class="time"><span id="seconds">0:00</span><span class="total" id="total"> / 0:06</span></div>
+<div class="speedbox">
+<button id="speed" aria-expanded="false" aria-label="Скорость воспроизведения"><span>1×</span><i data-icon="chevron"></i></button>
+<div id="rates" hidden></div></div>
+<button id="loop" aria-pressed="false" aria-label="Повторять" title="Повторять"><i data-icon="loop"></i></button>
+<button id="full" aria-label="На весь экран" title="На весь экран"><i data-icon="expand"></i></button>
+</div>
+</section>
+<aside class="card panel">
+<div class="rotation">
+<h2>Выход связующего из зоны</h2>
+<div id="numbers" role="group" aria-label="Зона связующего"></div>
+</div>
+<div class="moves">
+<div class="sub"><h2>Перемещения</h2><button id="all" hidden>Все игроки</button></div>
+<div id="roles"></div>
+</div>
+<div class="opts">
+<button role="switch" aria-checked="true" id="paths"><span></span>Траектории</button>
+<button role="switch" aria-checked="true" id="zones"><span></span>Зоны</button>
+</div>
+</aside>
+</div>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+<div class="sub"><h2 id="guide-title">Как пользоваться</h2><button id="close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+<p>Выбери приём или свою подачу, затем зону связующего. Номера идут в порядке перехода команды <b>1, 6, 5, 4, 3, 2</b>. «Выход из 6» на рисунке соответствует кнопке 6.</p>
+<p>Нажми на этап под площадкой, чтобы остановиться на нужном кадре. Выбери игрока на поле или в списке, чтобы увидеть его маршрут и исходную зону. Повторное нажатие вернёт всю команду.</p>
+<h3>Приём подачи соперника</h3>
+<p><b>По зонам.</b> Исходный порядок игроков до подготовки к приёму. Д1 и Д2 обозначают двух разных доигровщиков.</p>
+<p><b>Приём.</b> Расположение с рисунка тренера к моменту удара подающего. Два доигровщика и либеро готовы принимать. В примере мяч летит на либеро.</p>
+<p><b>Атака.</b> После удара связующий выходит к сетке на пас. Передний доигровщик готовится атаковать слева, центральный — по центру, диагональный — справа. При выходе из 1 диагональный и доигровщик меняются флангами.</p>
+<p><b>Защита.</b> После своей атаки команда занимает базовые позиции. Связующий и диагональный делят зоны 1 и 2, доигровщики — 4 и 6. Центральный блокирует в зоне 3, либеро защищает зону 5.</p>
+<h3>Своя подача</h3>
+<p>Подающий начинает за лицевой линией. Если подаёт центральный, он сам выходит в зону 5, а либеро остаётся вне площадки. Это происходит при выходе связующего из зон 5 и 2.</p>
+<p>Позиции на приёме перенесены с рисунков приблизительно. Пути и темп движения условные. Показаны перестроения без самого нападающего удара. Выход к сетке не даёт игроку задней линии права блокировать.</p>
+<p class="keys">Пробел — пуск и пауза. Клавиши 1–6 выбирают зону связующего. Стрелки влево и вправо перематывают анимацию.</p>
+<a href="https://www.fivb.com/volleyball/the-game/official-volleyball-rules/" target="_blank" rel="noopener noreferrer">Правила FIVB 2025–2028</a>
+</dialog>
+</body></html>
