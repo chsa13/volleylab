@@ -89,6 +89,30 @@ const receptionStages=[['По зонам',0],['Приём',3000],['Атака',9
 const serviceStages=[['Подача',0],['Защита',6000]];
 let marks=[],duration=0,shownStage=-1,shownNote=-1;
 const clock=ms=>'0:'+String(Math.floor(ms/1000)).padStart(2,'0');
+// Umami counts the page view itself. Only send explicit actions, never animation frames.
+async function recordAction(event, details={}){
+ try {
+  await window.umami?.track(event,{
+   mode:serve?'Подача':'Приём',
+   zone:setterZones[number],
+   stage:marks[shownStage]?.[0] || marks[0][0],
+   player:players.find(p=>p.id===focusId)?.name || 'Вся команда',
+   ...details
+  });
+ } catch { /* Analytics must not interrupt playback. */ }
+}
+let fullRun=false;
+function togglePlayback(){
+ if(playing){
+  setPlay(false);
+  recordAction('Пауза',{seconds:Math.floor(progress/1000)});
+  return;
+ }
+ const start=progress===0||progress===duration;
+ setPlay(true);
+ if(start){fullRun=true;draw()}
+ recordAction(start?'Запуск анимации':'Продолжение',{speed:rate});
+}
 function setupStages(){
  marks=serve?serviceStages:receptionStages;
  duration=marks.at(-1)[1];
@@ -100,7 +124,7 @@ function setupStages(){
   const button=document.createElement('button');
   button.textContent=name;
   button.title=name+' · '+clock(time);
-  button.onclick=()=>{setPlay(false);jump(time)};
+  button.onclick=()=>{setPlay(false);jump(time);recordAction('Выбор этапа')};
   $('stages').append(button);
  }
 }
@@ -157,7 +181,11 @@ function render(){
  $('arcs').innerHTML=players.map(()=>'<g fill="white" filter="url(#lineShadow)"><path fill="none" stroke="white" stroke-width="4.6" stroke-dasharray="10 10" stroke-linecap="round"/><path d="M0 0L-21 -10Q-23 -10 -22 -7L-18 0L-22 7Q-23 10 -21 10Z"/></g>').join('');
  players.forEach((p,i)=>{p.pin=$('pins').children[i];p.arc=$('arcs').children[i]});
  document.querySelectorAll('[data-who]').forEach(el=>{
-  const click=()=>{focusId=el.dataset.who===focusId?null:el.dataset.who;highlight()};
+  const click=()=>{
+   focusId=el.dataset.who===focusId?null:el.dataset.who;
+   highlight();
+   recordAction(focusId?'Выбор игрока':'Сброс выделения',{source:el.closest('#court')?'Площадка':'Список'});
+  };
   el.onclick=click;
   if(el.tagName==='g')el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();click()}};
  });
@@ -212,6 +240,8 @@ function tick(now){
  prev=now;progress=Math.min(duration,progress+elapsed*rate);
  draw();
  if(progress===duration){
+  // Count one complete, unskipped viewing per start, even with looping enabled.
+  if(fullRun){fullRun=false;recordAction('Полный просмотр',{speed:rate})}
   if(!repeat){setPlay(false);return}
   progress=0;
  }
@@ -226,12 +256,16 @@ function setPlay(state){
  $('play').innerHTML=icon(playing?'pause':'play');
  label('play',playing?'Пауза':'Воспроизвести');
 }
-function jump(ms){progress=Math.max(0,Math.min(ms,duration));prev=performance.now();draw()}
+function jump(ms){fullRun=false;progress=Math.max(0,Math.min(ms,duration));prev=performance.now();draw()}
 function loadPlan(i,s){
+ const modeChanged=s!==serve;
+ const zoneChanged=i!==number;
  const sameStage=!playing&&s===serve&&marks.some(([,time])=>progress===time);
  number=i;serve=s;
  if(!sameStage)progress=0;
  prev=performance.now();render();
+ if(modeChanged||zoneChanged)recordAction(modeChanged?'Выбор режима':'Выбор расстановки');
+ if(playing){fullRun=true;recordAction('Запуск анимации',{speed:rate})}
 }
 for(let i=0;i<6;i++){
  const btn=document.createElement('button');btn.textContent=setterZones[i];
@@ -241,12 +275,16 @@ for(let i=0;i<6;i++){
 }
 $('serve').onclick=()=>loadPlan(number,true);
 $('receive').onclick=()=>loadPlan(number,false);
-$('all').onclick=()=>{focusId=null;highlight()};
+$('all').onclick=()=>{
+ if(!focusId)return;
+ focusId=null;highlight();recordAction('Сброс выделения');
+};
 $('field').onclick=e=>{if(!e.target.closest('.pin'))$('all').click()};
-$('play').onclick=()=>setPlay(!playing);
-$('reset').onclick=()=>{setPlay(false);jump(0)};
-$('loop').onclick=()=>{repeat=!repeat;attr('loop','aria-pressed',repeat)};
+$('play').onclick=togglePlayback;
+$('reset').onclick=()=>{setPlay(false);jump(0);recordAction('В начало')};
+$('loop').onclick=()=>{repeat=!repeat;attr('loop','aria-pressed',repeat);recordAction('Автоповтор',{enabled:repeat})};
 $('progress').oninput=e=>jump(+e.target.value);
+$('progress').onchange=e=>recordAction('Перемотка',{seconds:Math.round(e.target.value/1000)});
 let dragging=false;
 $('progress').onpointerdown=e=>{dragging=playing;setPlay(false)};
 for(const event of ['pointerup','pointercancel'])window.addEventListener(event,()=>{if(dragging){dragging=false;setPlay(true)}});
@@ -256,7 +294,7 @@ for(const value of [.25,.5,.75,1,1.5,2]){
  const btn=document.createElement('button');
  btn.textContent=String(value).replace('.',',')+'×';btn.setAttribute('aria-pressed',value===rate);
  btn.onclick=()=>{
-  rate=value;$('speed').firstChild.textContent=btn.textContent;
+  rate=value;recordAction('Скорость',{speed:rate});$('speed').firstChild.textContent=btn.textContent;
   [...$('rates').children].forEach(b=>b.setAttribute('aria-pressed',b===btn));
   showRates(false);$('speed').focus();
  };
@@ -264,9 +302,10 @@ for(const value of [.25,.5,.75,1,1.5,2]){
 }
 document.addEventListener('click',e=>{if(!e.target.closest('.speedbox'))showRates(false)});
 for(const [id,target] of [['paths','arcs'],['zones','zoneNums']]){
- $(id).onclick=()=>{const show=$(id).getAttribute('aria-checked')==='false';attr(id,'aria-checked',show);$(target).style.display=show?'':'none'};
+ $(id).onclick=()=>{const show=$(id).getAttribute('aria-checked')==='false';attr(id,'aria-checked',show);$(target).style.display=show?'':'none';recordAction(id==='paths'?'Траектории':'Номера зон',{enabled:show})};
 }
-$('help').onclick=()=>{setPlay(false);$('guide').showModal()};
+$('help').onclick=()=>{setPlay(false);$('guide').showModal();recordAction('Открытие справки')};
+$('guide').querySelector('a').onclick=()=>recordAction('Правила FIVB');
 $('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{const rect=$('guide').getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)$('guide').close()};
 function theme(on){
@@ -276,10 +315,15 @@ function theme(on){
  try{localStorage.setItem('volley-layout',on?'dark':'light')}catch{}
 }
 try{theme(localStorage.getItem('volley-layout')==='dark')}catch{}
-$('theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'));
+$('theme').onclick=()=>{
+ const dark=!document.documentElement.classList.contains('dark');
+ theme(dark);recordAction('Смена темы',{theme:dark?'Тёмная':'Светлая'});
+};
 const viewer=$('viewer');
+let wasExpanded=false;
 function expanded(){
  const big=viewer.classList.contains('expanded')||!!document.fullscreenElement;
+ if(big!==wasExpanded){wasExpanded=big;recordAction('Полный экран',{enabled:big})}
  $('full').innerHTML=icon(big?'shrink':'expand');label('full',big?'Свернуть':'На весь экран');
  document.body.style.overflow=big?'hidden':'';
 }
@@ -293,8 +337,8 @@ document.addEventListener('fullscreenchange',expanded);
 document.addEventListener('keydown',e=>{
  if($('guide').open||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==='Escape'){showRates(false);viewer.classList.remove('expanded');expanded();return}
- if(e.key===' '&&!e.target.closest('button:not(#play)')){e.preventDefault();setPlay(!playing)}
- if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();jump(progress+(e.key==='ArrowRight'?500:-500))}
+ if(e.key===' '&&!e.target.closest('button:not(#play)')){e.preventDefault();togglePlayback()}
+ if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();jump(progress+(e.key==='ArrowRight'?500:-500));if(!e.repeat)recordAction('Перемотка',{source:'Клавиатура'})}
  if(/^[1-6]$/.test(e.key))loadPlan(setterZones.indexOf(+e.key),serve);
 });
 mobile.addEventListener('change',render);
