@@ -71,7 +71,15 @@ function stadium(){
  ${post(102,1)}${post(798,-1)}
  </g>
  </g>
- <g id="zoneNums" font-size="32" fill="#fff" opacity=".54" text-anchor="middle" font-weight="700">${[4,3,2,5,6,1].map((n,i)=>{const [x,y]=point([i%3*33.33+16.67,i<3?28:94]);return `<text x="${x}" y="${y+9}">${n}</text>`}).join('')}</g>
+ <g id="zoneNums" font-size="29" fill="#984017" text-anchor="middle" font-weight="700" pointer-events="none">
+ ${[4,3,2,5,6,1].map((n,i)=>{
+  // Permanent court markings, independent of the lineup, playback and screen size.
+  const [x,y]=point([(i%3+.5)*100/3,i<3?0:100]);
+  return `<g transform="translate(${x} ${y})">
+   <path d="M-21 0V-26Q-21-37-10-37H10Q21-37 21-26V0Z" fill="white"/>
+   <text y="-8">${n}</text></g>`;
+ }).join('')}
+ </g>
  <g id="arcs" pointer-events="none"></g>
  <g id="pins"></g>
  <g id="ball" pointer-events="none">
@@ -86,7 +94,7 @@ const mobile=matchMedia('(max-width:660px)');
 const tokenRadius=()=>mobile.matches?36:31;
 const darkBlue='#142344';
 const receptionStages=[['По зонам',0],['Приём',3000],['Атака',9000],['Защита',12000]];
-const serviceStages=[['Подача',0],['Защита',6000]];
+const serviceStages=[['По зонам',0],['Подача',3000],['Защита',9000],['Контратака',15000]];
 let marks=[],duration=0,shownStage=-1,shownNote=-1;
 const clock=ms=>'0:'+String(Math.floor(ms/1000)).padStart(2,'0');
 // Umami counts the page view itself. Only send explicit actions, never animation frames.
@@ -119,6 +127,7 @@ function setupStages(){
  $('progress').max=duration;
  $('total').textContent=' / '+clock(duration);
  shownStage=shownNote=-1;
+ $('stages').classList.toggle('service',serve);
  $('stages').replaceChildren();
  for(const [name,time] of marks){
   const button=document.createElement('button');
@@ -141,30 +150,9 @@ function updateLabels(index,leg){
   });
  }
 }
-// Prefer center-aligned zone numbers, keeping the opening positions and paths clear.
-function labelZones(){
- const samples = players.flatMap(p=>[point(p.from),...p.steps.map(step=>point(step.to))]);
- const routes = players.flatMap(p=>Array.from({length:12},(_,j)=>position(p.steps[0],j/11).xy));
- [...$('zoneNums').children].forEach((el,i)=>{
-  const center=(i%3+.5)*100/3;
-  const row=i<3?28:94;
-  let min=Infinity, best;
-  for(const offY of [0,-5,-11,-16]){
-   for(let dx=-10;dx<=10;dx++){
-    const [x,y]=point([center+dx,row+offY]);
-    const d=Math.min(...samples.map(([a,b])=>Math.hypot(a-x,b-y)));
-    const route=Math.min(...routes.map(([a,b])=>Math.hypot(a-x,b-y)));
-    const cost=Math.max(0,tokenRadius()+19-d)*6+Math.max(0,24-route)*1.5+Math.abs(dx)+Math.abs(offY)*1.1;
-    if(cost<min){min=cost;best=[x,y]}
-   }
-  }
-  el.setAttribute('x',best[0]);el.setAttribute('y',best[1]+9);
- });
-}
 function render(){
  players=scheme(number,serve);
  setupStages();
- labelZones();
  if(!players.some(p=>p.id===focusId))focusId=null;
  attr('serve','aria-pressed',serve);attr('receive','aria-pressed',!serve);
  [...$('numbers').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===number));
@@ -205,7 +193,10 @@ function draw(){
  const leg=Math.min(index,marks.length-2);
  const t=(progress-marks[leg][1])/(marks[leg+1][1]-marks[leg][1]);
  const waiting=leg>0&&t<.1;
- updateLabels(t>=.1&&leg>0?leg+1:index,index===marks.length-1?index:waiting?leg-1:leg);
+ const active=leg>0&&!waiting?leg+1:index;
+ // On serve the second move covers both the hit and the defensive switch.
+ const note=serve?[0,1,1,2][active]:(index===marks.length-1?index:waiting?leg-1:leg);
+ updateLabels(active,note);
  $('arcs').style.opacity=leg===0?1:clamp((t-.1)*20);
  const r=tokenRadius();
  players.forEach(p=>{
@@ -219,21 +210,35 @@ function draw(){
   p.arc.lastChild.setAttribute('transform',`translate(${cx} ${cy}) rotate(${angle*180/Math.PI})`);
  }
  });
- const ball=$('ball');
- const actor=players.find(p=>serve?p.zone===1:p.id==='L');
- const [ax,ay]=point(serve?actor.from:actor.steps[0].to);
- const [bx,by]=point(serve?players[0].to:players[0].steps[1].to);
- const a=serve?clamp((t-.05)/.48):clamp((t-.11)/.31);
- const b=serve?0:clamp((t-.42)/.46);
- const sx=serve?ax+(ax>450?-1:1)*(r+14):ax-95;
- const sy=serve?ay-12:-105;
- const tx=serve?450:ax,ty=serve?-105:ay-r-14;
- const x=sx+(tx-sx)*a+(bx-tx+15)*b;
- const y=sy+(ty-sy)*a+(by-ty+r+11)*b-10*Math.sin(Math.PI*b);
- ball.setAttribute('transform',`translate(${x} ${y}) rotate(${t*420}) scale(${1+.22*Math.sin(Math.PI*(a+b))})`);
- ball.style.opacity=serve?clamp((.53-t)*13):leg===1?clamp((t-.11)*20)*clamp((.98-t)*16):0;
+ drawBall(leg,t,r);
  $('progress').value=progress;$('progress').style.setProperty('--p',progress/duration*100+'%');
  $('seconds').textContent=clock(progress);
+}
+function drawBall(leg,t,r){
+ const ball=$('ball');
+ const place=(x,y,opacity,flight)=>{
+  ball.setAttribute('transform',`translate(${x} ${y}) rotate(${flight*420}) scale(${1+.22*Math.sin(Math.PI*flight)})`);
+  ball.style.opacity=opacity;
+ };
+ if(serve&&leg<2){
+  // The ball appears as the server reaches the end line, then flies over the net.
+  const server=players.find(p=>p.zone===1);
+  const [ax,ay]=point(server.steps[0].to);
+  const x=ax+(ax>570?-1:1)*(r+14),y=ay-12;
+  const a=leg===0?0:clamp((t-.05)/.48);
+  place(x+(450-x)*a,y+(-105-y)*a,leg===0?clamp((t-.93)/.07):clamp((.53-t)*13),a);
+ }else if(leg===(serve?2:1)){
+  // One example of a dig in zone 5, or a pass on serve reception.
+  const defender=players.find(p=>p.id==='L'||p.id==='C');
+  const setter=players.find(p=>p.id==='S');
+  const [ax,ay]=point(defender.steps[leg].from);
+  const [bx,by]=point(setter.steps[leg].to);
+  const a=clamp((t-.11)/.31),b=clamp((t-.42)/.46);
+  const sx=serve?ax+100:ax-95,ty=ay-r-14;
+  const x=sx+(ax-sx)*a+(bx-ax+15)*b;
+  const y=-105+(ty+105)*a+(by-ty+r+11)*b-10*Math.sin(Math.PI*b);
+  place(x,y,clamp((t-.11)*20)*clamp((.98-t)*16),a+b);
+ }else ball.style.opacity=0;
 }
 function tick(now){
  const elapsed=Math.max(0,now-prev);

@@ -50,13 +50,13 @@ function prepare(i,id,zone){
 function offensiveMove(i,id,front){
  const a=receiveShape[i][id];
  const go=(to,bend,desc,start=.12,end=.91)=>move(id,a,to,bend,desc,start,end);
- if(id==='S')return go([66,13],[[88,48],[58,21],[42,10],[40,1],[65,11],[73,10]][i],
+ if(id==='S')return go([66,13],[[88,48],[58,21],[42,10],[40,9],[65,11],[73,10]][i],
    'К сетке между зонами 2 и 3',i===0?.36:.12,i===0?.86:.78);
  if(id==='M')return go([47,i===0?16:27],[[39,25],[69,51],[30,28],[27,54],[68,45],[29,28]][i],
    'Первый темп в зоне 3',i===1?.26:.17,.8);
  if(id==='O')return front?
-   go([94,30],[[64,-3],[92,14],[95,21]][i],'На атаку справа в зоне 2',.11,i===0?.52:.77):
-   go([88,64],[i===5?65:86,95],'На атаку из зоны 1',i===4?.13:.19,.95);
+   go([94,30],[[64,1],[92,14],[95,21]][i],'На атаку справа в зоне 2',.11,i===0?.52:.77):
+   go([88,64],[i===5?65:86,i===5?86:95],'На атаку из зоны 1',i===4?.13:.19,.95);
  if(id==='L')return go([16,52],[i===0?38:40,i===5?36:43],'После приёма страхует в зоне 5',i===0?.65:.44,.97);
  if(front)return go([7,29],[[43,36],[6,49],[6,48],[9,49],[6,48],[8,43]][i],
    'На атаку слева в зоне 4',i===0?.25:.41,.95);
@@ -82,12 +82,12 @@ function service(i){
  const send=z[0];
  const front=z.slice(1,4);
  const setup=[
-  {S:[79,109],A:[23,31],M:[48,35],O:[37,11],B:[27,67],L:[45,57]},
+  {S:[72,109],A:[23,31],M:[48,35],O:[37,11],B:[27,67],L:[45,57]},
   {A:[67,109],M:[75,34],O:[47,12],B:[23,24],L:[34,52],S:[64,56]},
-  {C:[25,109],O:[68,22],B:[45,35],M:[25,12],S:[64,53],A:[42,72]},
-  {O:[84,109],B:[25,29],M:[47,35],S:[35,11],A:[32,72],L:[44,57]},
-  {B:[54,109],M:[75,34],S:[47,12],A:[24,23],L:[29,55],O:[68,56]},
-  {C:[19,109],S:[70,24],A:[48,36],M:[25,12],O:[65,54],B:[37,69]}
+  {C:[26,109],O:[68,22],B:[45,35],M:[25,12],S:[64,53],A:[42,72]},
+  {O:[72,109],B:[25,29],M:[47,35],S:[35,11],A:[32,72],L:[44,57]},
+  {B:[60,109],M:[75,34],S:[47,12],A:[24,23],L:[29,55],O:[68,56]},
+  {C:[26,109],S:[70,24],A:[48,36],M:[25,12],O:[65,54],B:[37,69]}
  ][i];
  return z.map(id=>{
   const isFront=front.includes(id),isServer=id===send;
@@ -101,17 +101,52 @@ function service(i){
   if(isFront){
    if(id==='A'||id==='B'){bend=[from[0]-14,shift?40:27];start=.07;end=.77}
    if(id==='M'){bend=[(from[0]+50)/2,shift?8:37];start=cross?.47:.09;end=.93}
-   if(id==='S'||id==='O'){bend=[(from[0]+84)/2,7];start=.04;end=.67}
+   if(id==='S'||id==='O'){bend=[(from[0]+84)/2,11];start=.04;end=.67}
   }else if(isServer){
-   bend=[target[0]+(target[0]===83?-6:6),92];start=.1;end=.96;
+   bend=[target[0]+(target[0]===83?-13:12),92];start=.1;end=.96;
   }else{bend[1]+=target[0]===50?9:-6}
   const desc=isServer?'После подачи в зону '+zone:isFront?'На блок в зону '+zone:'В защиту в зону '+zone;
   return {...move(id,from,target,bend,desc,start,end),baseZone:zone}
  });
 }
+// The starting order is the same as on reception, with the serving middle
+// in place of the libero when the setter starts in 5 or 2.
+function beforeServe(i,p,j){
+ const from=opening[j],to=p.from;
+ const via=[
+  {S:[68,96],A:[62,63],L:[57,68]},
+  {},
+  {C:[62,116],S:[31,44]},
+  {O:[68,96],B:[62,63],L:[57,68]},
+  {},
+  {C:[62,116],O:[28,45]}
+ ][i][p.id] || [(from[0]+to[0])/2,(from[1]+to[1])/2];
+ const note=j===0?'Из зоны 1 на подачу':
+  (j<4?'Передняя':'Задняя')+' линия, из зоны '+(j+1);
+ const late=i%3===0&&p.id==='M';
+ return move(p.id,from,to,via,note,late?.43:.055,.94);
+}
+function transitionAttack(p){
+ const front=p.baseZone>=2&&p.baseZone<=4;
+ const go=(to,bend,desc,start=.24,end=.9)=>move(p.id,p.to,to,bend,desc,start,end);
+ if(p.id==='S')return go([66,13],front?[74,10]:[76,31],'На пас между зонами 2 и 3',.21,.78);
+ if(p.id==='M')return go([46,29],[44,18],'На первый темп в зоне 3');
+ if(p.id==='O')return front?
+  go([94,30],[93,17],'На атаку справа в зоне 2'):
+  go([91,78],[94,69],'С задней линии из зоны 1');
+ if(p.id==='L'||p.id==='C')return go([23,48],[18,51],'Подъём мяча в 5 и страховка',.48,.93);
+ return front?go([7,29],[6,17],'На атаку слева в зоне 4'):
+  go([50,83],[50,83],'На атаку из зоны 6');
+}
+function servingSequence(i){
+ return service(i).map((p,j)=>{
+  const setup=beforeServe(i,p,j);
+  return {...setup,steps:[setup,p,transitionAttack(p)],baseZone:p.baseZone};
+ });
+}
 function scheme(i,serve){
  const order=['S','O','A','B','M','L','C'];
- const roster=serve?service(i):reception(i);
+ const roster=serve?servingSequence(i):reception(i);
  const zones=zonesFor(i,serve);
  return roster.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)).map(p=>{
   const [code,name]=team[p.id];
