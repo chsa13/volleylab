@@ -20,15 +20,18 @@ const attr=(id,k,v)=>$(id).setAttribute(k,v);
 const label=(id,txt)=>{attr(id,'aria-label',txt);$(id).title=txt};
 label('help','Как пользоваться');
 function stadium(){
+ // Add headroom for the raised net without changing court coordinates.
+ $('court').setAttribute('viewBox','0 -74 900 666');
  const y=point([0,100/3])[1],x=point([0,100/3])[0];
  const post=(x,dir)=>`<g transform="translate(${x} 0) scale(${dir} 1)">
  <ellipse cx="-5" cy="92" rx="20" ry="6" fill="#003889" opacity=".58" filter="url(#soft)"/>
- <path d="M0 39V90" stroke="#babed1" stroke-width="8"/>
- <rect x="-10" y="46" width="20" height="51" rx="5" fill="url(#pad)"/>
- <ellipse cy="47" rx="10" ry="3" fill="#407ad6"/>
- <ellipse cy="38" rx="4" ry="1.7" fill="#eff7ff"/>
- <path d="M35 17V86" stroke="#fff" stroke-width="4.3"/>
- <path d="M35 17V86" stroke="#ff3d38" stroke-width="4.4" stroke-dasharray="8 7"/>
+ <path d="M0 -32V92" stroke="#aabed9" stroke-width="9"/>
+ <path d="M1 -32V92" stroke="#f0f7ff" stroke-width="3"/>
+ <rect x="-10" y="-10" width="20" height="107" rx="5" fill="url(#pad)"/>
+ <ellipse cy="-9" rx="10" ry="3" fill="#4279d4"/>
+ <ellipse cy="-32" rx="4.5" ry="1.7" fill="#eff7ff"/>
+ <path d="M35 -62V24" stroke="white" stroke-width="5"/>
+ <path d="M35 -62V24" stroke="#eb353d" stroke-width="5" stroke-dasharray="8 8"/>
  </g>`;
  $('court').innerHTML=`
  <defs>
@@ -36,7 +39,7 @@ function stadium(){
  <linearGradient id="rubber" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#f89758"/><stop offset=".48" stop-color="#ffa666"/><stop offset="1" stop-color="#ff9654"/></linearGradient>
  <linearGradient id="netShade" x2="0" y2="1"><stop stop-color="#1b223f" stop-opacity=".21"/><stop offset="1" stop-color="#1b223f" stop-opacity="0"/></linearGradient>
  <linearGradient id="pad"><stop stop-color="#123780"/><stop offset=".25" stop-color="#2960bd"/><stop offset=".72" stop-color="#103685"/><stop offset="1" stop-color="#042262"/></linearGradient>
- <pattern width="10" height="8" id="mesh" patternUnits="userSpaceOnUse"><path d="M0 8V0H10" fill="none" stroke="#132641" stroke-width="1.7"/></pattern>
+ <pattern width="8" height="6" id="mesh" patternUnits="userSpaceOnUse"><path d="M0 6V0H8" fill="none" stroke="#132641" stroke-width="1.5"/></pattern>
  <pattern id="grain" patternUnits="userSpaceOnUse" width="220" height="220"><rect width="220" height="220" filter="url(#noise)"/></pattern>
  <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".54" numOctaves="3" stitchTiles="stitch"/></filter>
  <filter id="soft" x="-60%" y="-70%" width="220%" height="250%"><feGaussianBlur stdDeviation="3"/></filter>
@@ -52,19 +55,21 @@ function stadium(){
  <path d="M137 92 170 -112H730L763 92Z" fill="#fa9859"/>
  <rect x="-150" y="-100" width="1200" height="800" fill="url(#grain)" opacity=".18" style="mix-blend-mode:soft-light"/>
  <g fill="none" stroke="#fff" stroke-width="4.8">
- <path d="M160 -50 71 498H829L740 -50 M137 92H763 M${x} ${y}H${900-x}"/>
+ <path d="M170 -112 71 498H829L730 -112 M137 92H763 M${x} ${y}H${900-x}"/>
  <path d="M${x-10} ${y}h-59 M${910-x} ${y}h59" stroke-dasharray="11 11"/>
  <path d="M68 512l-2 12m766-12 2 12"/>
  </g>
  <path d="M137 92H763l6 37H131Z" fill="url(#netShade)"/>
  <path d="M103 91H797" stroke="#133472" stroke-width="6" opacity=".35" filter="url(#soft)"/>
- <path d="M102 47H798 M102 88H798" stroke="#fff" stroke-width="1.7"/>
- <path d="M119 47H781V87H119Z" fill="#173451" opacity=".12"/>
- <path d="M119 47H781V87H119Z" fill="url(#mesh)"/>
- <path d="M119 47H781 M119 87H781" stroke="#fff" stroke-width="3"/>
- <path d="M117 47H783" stroke="#fff" stroke-width="6"/>
- <path d="M119 45V88M781 45V88" stroke="#e6ebf7" stroke-width="4"/>
+ <g id="net">
+ <path d="M102 -24H798 M102 24H798" stroke="#f4f6fb" stroke-width="2"/>
+ <path d="M119 -24H781V24H119Z" fill="#173451" opacity=".12"/>
+ <path d="M119 -24H781V24H119Z" fill="url(#mesh)"/>
+ <path d="M119 -24V24H781V-24" fill="none" stroke="#f7fbff" stroke-width="4"/>
+ <path d="M117 -21H783" stroke="#152c51" opacity=".23" stroke-width="4"/>
+ <path d="M117 -24H783" stroke="#fff" stroke-width="7"/>
  ${post(102,1)}${post(798,-1)}
+ </g>
  </g>
  <g id="zoneNums" font-size="32" fill="#fff" opacity=".54" text-anchor="middle" font-weight="700">${[4,3,2,5,6,1].map((n,i)=>{const [x,y]=point([i%3*33.33+16.67,i<3?28:94]);return `<text x="${x}" y="${y+9}">${n}</text>`}).join('')}</g>
  <g id="arcs" pointer-events="none"></g>
@@ -193,8 +198,8 @@ function draw(){
  const a=serve?clamp((t-.05)/.48):clamp((t-.11)/.31);
  const b=serve?0:clamp((t-.42)/.46);
  const sx=serve?ax+(ax>450?-1:1)*(r+14):ax-95;
- const sy=serve?ay-12:-35;
- const tx=serve?450:ax,ty=serve?-70:ay-r-14;
+ const sy=serve?ay-12:-105;
+ const tx=serve?450:ax,ty=serve?-105:ay-r-14;
  const x=sx+(tx-sx)*a+(bx-tx+15)*b;
  const y=sy+(ty-sy)*a+(by-ty+r+11)*b-10*Math.sin(Math.PI*b);
  ball.setAttribute('transform',`translate(${x} ${y}) rotate(${t*420}) scale(${1+.22*Math.sin(Math.PI*(a+b))})`);
