@@ -65,15 +65,22 @@ function offensiveMove(i,id,front){
    'На атаку слева в зоне 4',.41,.95);
  return go([50,82],[(a[0]+50)/2,85],'На атаку из зоны 6',i===5?.53:.32,i===5?.96:.82);
 }
+// The first rotation keeps its original wings only on opponent serve.
+function defensivePosition(i,id,front,serving){
+ const blockX=!serving&&i===0?{O:16,M:50,A:84}:{M:50,A:16,B:16,S:84,O:84};
+ const back={S:[83,61],O:[83,61],L:[17,60],C:[17,60],A:[50,80],B:[50,80]};
+ const to=front?[blockX[id],12]:back[id];
+ const zone=front?(to[0]===50?3:to[0]<50?4:2):(to[0]===50?6:to[0]<50?5:1);
+ return {to,zone};
+}
 function reception(i){
  const order=zonesFor(i,false);
- const base=service(i);
  return order.map((id,j)=>{
   const front=j>0&&j<4;
   const setup=prepare(i,id,j+1);
   const attack=offensiveMove(i,id,front);
   const from=attack.to;
-  const {to,baseZone:zone}=base.find(p=>p.id===id||(id==='L'&&p.id==='C'));
+  const {to,zone}=defensivePosition(i,id,front,false);
   const bend=id==='S'&&!front?[73,41]:[(from[0]+to[0])/2,(from[1]+to[1])/2];
   const defend=move(id,from,to,bend,(front?'На блок в зону ':'В защиту в зону ')+zone,.17,.92);
   return {...setup,steps:[setup,attack,defend],baseZone:zone};
@@ -83,9 +90,8 @@ function service(i){
  const z=zonesFor(i,true);
  const send=z[0];
  const front=z.slice(1,4);
- const blockX=i===0?{O:16,M:50,A:84}:{M:50,A:16,B:16,S:84,O:84};
  const setup=[
-  {S:[72,109],A:[77,26],M:[50,29],O:[23,20],B:[27,67],L:[45,57]},
+  {S:[72,109],A:[23,26],M:[50,35],O:[77,13],B:[27,67],L:[45,57]},
   {A:[67,109],M:[75,34],O:[47,12],B:[23,24],L:[34,52],S:[64,56]},
   {C:[26,109],O:[68,22],B:[45,35],M:[25,12],S:[64,53],A:[42,72]},
   {O:[72,109],B:[25,29],M:[47,35],S:[35,11],A:[32,72],L:[44,57]},
@@ -94,9 +100,7 @@ function service(i){
  ][i];
  return z.map(id=>{
   const isFront=front.includes(id),isServer=id===send;
-  const target=isFront?[blockX[id],12]:
-   ({S:[83,61],O:[83,61],L:[17,60],C:[17,60],A:[50,80],B:[50,80]})[id];
-  const zone=isFront?(target[0]===50?3:target[0]<50?4:2):(target[0]===50?6:target[0]<50?5:1);
+  const {to:target,zone}=defensivePosition(i,id,isFront,true);
   const from=setup[id];
   const cross=i===3, shift=i%3===2;
   let bend=[(from[0]+target[0])/2,(from[1]+target[1])/2];
@@ -119,13 +123,20 @@ function service(i){
 function beforeServe(i,p,j){
  const from=opening[j],to=p.from;
  const via=[
-  {S:[68,96],L:[57,68]},
+  {S:[68,96],A:[50,91],L:[57,68]},
   {},
   {C:[62,116],S:[31,44]},
   {O:[68,96],B:[62,63],L:[57,68]},
   {},
   {C:[62,116],O:[28,45]}
  ][i][p.id] || [(from[0]+to[0])/2,(from[1]+to[1])/2];
+ if(i===0){
+  // Let the middle clear the net and the libero wait behind the crossing hitters.
+  if(p.id==='M')return move(p.id,from,to,via,'В центре, из зоны 3',.04,.4);
+  if(p.id==='A')return move(p.id,from,to,via,'Из зоны 2 влево, в зону 4',.055,.87);
+  if(p.id==='O')return move(p.id,from,to,via,'Из зоны 4 вправо, в зону 2',.21,.94);
+  if(p.id==='L')return move(p.id,from,to,via,'Задняя линия, из зоны 6',.59,.94);
+ }
  const note=j===0?'Из зоны 1 на подачу':
   (j<4?'Передняя':'Задняя')+' линия, из зоны '+(j+1);
  const late=i===3&&p.id==='M';
