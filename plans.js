@@ -50,16 +50,19 @@ function prepare(i,id,zone){
 function offensiveMove(i,id,front){
  const a=receiveShape[i][id];
  const go=(to,bend,desc,start=.12,end=.91)=>move(id,a,to,bend,desc,start,end);
- if(id==='S')return go([66,13],[[88,48],[58,21],[42,10],[40,9],[65,11],[73,10]][i],
-   'К сетке между зонами 2 и 3',i===0?.36:.12,i===0?.86:.78);
+ if(id==='S')return go([66,13],[[99,27],[58,21],[42,10],[40,9],[65,11],[73,10]][i],
+   'К сетке между зонами 2 и 3',i===0?.15:.12,i===0?.76:.78);
  if(id==='M')return go([47,i===0?16:27],[[39,25],[69,51],[30,28],[27,54],[68,45],[29,28]][i],
    'Первый темп в зоне 3',i===1?.26:.17,.8);
+ // In rotation 1 the two front hitters stay on their original wings.
+ if(i===0&&id==='O')return go([7,29],[5,20],'На атаку слева в зоне 4',.24,.78);
+ if(i===0&&id==='A')return go([94,30],[95,56],'На атаку справа в зоне 2',.44,.95);
  if(id==='O')return front?
-   go([94,30],[[64,1],[92,14],[95,21]][i],'На атаку справа в зоне 2',.11,i===0?.52:.77):
+   go([94,30],i===1?[92,14]:[95,21],'На атаку справа в зоне 2',.11,.77):
    go([88,64],[i===5?65:86,i===5?86:95],'На атаку из зоны 1',i===4?.13:.19,.95);
  if(id==='L')return go([16,52],[i===0?38:40,i===5?36:43],'После приёма страхует в зоне 5',i===0?.65:.44,.97);
- if(front)return go([7,29],[[43,36],[6,49],[6,48],[9,49],[6,48],[8,43]][i],
-   'На атаку слева в зоне 4',i===0?.25:.41,.95);
+ if(front)return go([7,29],[null,[6,49],[6,48],[9,49],[6,48],[8,43]][i],
+   'На атаку слева в зоне 4',.41,.95);
  return go([50,82],[(a[0]+50)/2,85],'На атаку из зоны 6',i===5?.53:.32,i===5?.96:.82);
 }
 function reception(i){
@@ -70,9 +73,8 @@ function reception(i){
   const setup=prepare(i,id,j+1);
   const attack=offensiveMove(i,id,front);
   const from=attack.to;
-  const to=id==='L'?[17,60]:base.find(p=>p.id===id).to;
+  const {to,baseZone:zone}=base.find(p=>p.id===id||(id==='L'&&p.id==='C'));
   const bend=id==='S'&&!front?[73,41]:[(from[0]+to[0])/2,(from[1]+to[1])/2];
-  const zone=front?(id==='M'?3:id==='S'?2:id==='O'?2:4):(id==='L'?5:id==='S'||id==='O'?1:6);
   const defend=move(id,from,to,bend,(front?'На блок в зону ':'В защиту в зону ')+zone,.17,.92);
   return {...setup,steps:[setup,attack,defend],baseZone:zone};
  });
@@ -81,8 +83,9 @@ function service(i){
  const z=zonesFor(i,true);
  const send=z[0];
  const front=z.slice(1,4);
+ const blockX=i===0?{O:16,M:50,A:84}:{M:50,A:16,B:16,S:84,O:84};
  const setup=[
-  {S:[72,109],A:[23,31],M:[48,35],O:[37,11],B:[27,67],L:[45,57]},
+  {S:[72,109],A:[77,26],M:[50,29],O:[23,20],B:[27,67],L:[45,57]},
   {A:[67,109],M:[75,34],O:[47,12],B:[23,24],L:[34,52],S:[64,56]},
   {C:[26,109],O:[68,22],B:[45,35],M:[25,12],S:[64,53],A:[42,72]},
   {O:[72,109],B:[25,29],M:[47,35],S:[35,11],A:[32,72],L:[44,57]},
@@ -91,14 +94,16 @@ function service(i){
  ][i];
  return z.map(id=>{
   const isFront=front.includes(id),isServer=id===send;
-  const target=isFront?({M:[50,12],A:[16,12],B:[16,12],S:[84,12],O:[84,12]})[id]:
+  const target=isFront?[blockX[id],12]:
    ({S:[83,61],O:[83,61],L:[17,60],C:[17,60],A:[50,80],B:[50,80]})[id];
   const zone=isFront?(target[0]===50?3:target[0]<50?4:2):(target[0]===50?6:target[0]<50?5:1);
   const from=setup[id];
-  const cross=i%3===0, shift=i%3===2;
+  const cross=i===3, shift=i%3===2;
   let bend=[(from[0]+target[0])/2,(from[1]+target[1])/2];
   let start=.13,end=.81;
-  if(isFront){
+  if(isFront&&i===0){
+   start=.07;end=.77;
+  }else if(isFront){
    if(id==='A'||id==='B'){bend=[from[0]-14,shift?40:27];start=.07;end=.77}
    if(id==='M'){bend=[(from[0]+50)/2,shift?8:37];start=cross?.47:.09;end=.93}
    if(id==='S'||id==='O'){bend=[(from[0]+84)/2,11];start=.04;end=.67}
@@ -114,7 +119,7 @@ function service(i){
 function beforeServe(i,p,j){
  const from=opening[j],to=p.from;
  const via=[
-  {S:[68,96],A:[62,63],L:[57,68]},
+  {S:[68,96],L:[57,68]},
   {},
   {C:[62,116],S:[31,44]},
   {O:[68,96],B:[62,63],L:[57,68]},
@@ -123,7 +128,7 @@ function beforeServe(i,p,j){
  ][i][p.id] || [(from[0]+to[0])/2,(from[1]+to[1])/2];
  const note=j===0?'Из зоны 1 на подачу':
   (j<4?'Передняя':'Задняя')+' линия, из зоны '+(j+1);
- const late=i%3===0&&p.id==='M';
+ const late=i===3&&p.id==='M';
  return move(p.id,from,to,via,note,late?.43:.055,.94);
 }
 function transitionAttack(p){
@@ -131,12 +136,12 @@ function transitionAttack(p){
  const go=(to,bend,desc,start=.24,end=.9)=>move(p.id,p.to,to,bend,desc,start,end);
  if(p.id==='S')return go([66,13],front?[74,10]:[76,31],'На пас между зонами 2 и 3',.21,.78);
  if(p.id==='M')return go([46,29],[44,18],'На первый темп в зоне 3');
- if(p.id==='O')return front?
+ if(front)return p.baseZone===2?
   go([94,30],[93,17],'На атаку справа в зоне 2'):
-  go([91,78],[94,69],'С задней линии из зоны 1');
+  go([7,29],[6,17],'На атаку слева в зоне 4');
+ if(p.id==='O')return go([91,78],[94,69],'С задней линии из зоны 1');
  if(p.id==='L'||p.id==='C')return go([23,48],[18,51],'Подъём мяча в 5 и страховка',.48,.93);
- return front?go([7,29],[6,17],'На атаку слева в зоне 4'):
-  go([50,83],[50,83],'На атаку из зоны 6');
+ return go([50,83],[50,83],'На атаку из зоны 6');
 }
 function servingSequence(i){
  return service(i).map((p,j)=>{
